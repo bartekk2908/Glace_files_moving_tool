@@ -4,7 +4,6 @@ import shutil
 import os
 import sys
 
-
 if getattr(sys, 'frozen', False):
     tool_directory = os.path.dirname(sys.executable)
 else:
@@ -13,13 +12,16 @@ else:
 config_file = os.path.join(tool_directory, "config.txt")
 game_directory = ""
 
-def validate_and_setup_game(folder):
+def is_valid_game_folder(folder):
     maps_dir = os.path.join(folder, "Maps")
     music_dir = os.path.join(folder, "Music")
     exe_file = os.path.join(folder, "Glace.exe")
 
-    if not (os.path.isdir(maps_dir) and os.path.isdir(music_dir) and os.path.isfile(exe_file)):
-        return False
+    return os.path.isdir(maps_dir) and os.path.isdir(music_dir) and os.path.isfile(exe_file)
+
+def create_backups(folder):
+    maps_dir = os.path.join(folder, "Maps")
+    music_dir = os.path.join(folder, "Music")
 
     original_music_target = os.path.join(tool_directory, "_music_source", "originalMusic")
     if not os.path.isdir(original_music_target):
@@ -39,8 +41,6 @@ def validate_and_setup_game(folder):
                 print("Created backup of Intro1.MAP.")
             except Exception as e:
                 print(f"Failed to backup Intro1.MAP: {e}")
-                
-    return True
 
 def save_config(path):
     try:
@@ -55,7 +55,7 @@ def load_config():
             with open(config_file, "r") as f:
                 path = f.read().strip()
                 if os.path.isdir(path):
-                    if validate_and_setup_game(path):
+                    if is_valid_game_folder(path):
                         return path
         except Exception:
             pass
@@ -71,7 +71,6 @@ def copy_paste_file(file_path, new_file_path):
     except Exception as e:
         messagebox.showerror("Error", f"Copy error:\n{e}")
 
-
 def copy_paste_directory(directory_path, target_directory_path):
     if not os.path.isdir(directory_path):
         messagebox.showerror("Error", f"Source folder does not exist:\n{directory_path}")
@@ -86,12 +85,14 @@ def select_directory():
     global game_directory
     folder = filedialog.askdirectory(title="Select the main Glace game folder")
     if folder:
-        if validate_and_setup_game(folder):
+        if is_valid_game_folder(folder):
+            create_backups(folder)
+            
             game_directory = folder
             save_config(folder)
             path_label.config(text=f"Selected folder:\n{game_directory}", fg="green")
         else:
-            messagebox.showerror("Error", "Selected folder is not a valid Glace directory!\nIt must contain 'Glace.exe', and 'Maps' / 'Music' folders.")
+            messagebox.showerror("Error", "Selected folder is not a valid Glace directory!\nIt must contain 'Glace.exe', 'Maps', 'Music' folders.")
 
 def set_map(map_name):
     if not game_directory:
@@ -159,16 +160,6 @@ cutscenes = [
 ]
 
 reset = "_Intro1_original.MAP"
-
-music_dir = [
-    "_music_source\\originalMusic",
-    "_music_source\\soundlessMusic",
-]
-
-root_directory = ".\\"
-maps_target_directory = "Maps\\"
-music_target_directory = "Music\\"
-
 
 root = tk.Tk()
 root.title("Glace files moving tool")
